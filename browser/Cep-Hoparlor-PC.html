@@ -7,8 +7,8 @@
 
 <label for="pairCode">PC bağlantısı</label><input id="pairCode" type="password" placeholder="Telefondan alınan bağlantıyı yapıştırın" autocomplete="off" spellcheck="false">
 <div id="savedPair" role="status" style="font-size:13px;color:#475569;margin-top:8px"></div><button id="start">Bağlan ve başlat</button><button id="stop" class="hide">Durdur</button><button id="forget" style="background:#f59e0b;color:#34210c" class="hide">Eşleşmeyi değiştir</button>
-<div id="status" role="status" aria-live="polite">Telefonunuzda Eşleştir ile bağlantıyı seçin, ses aktarımını açın.</div>
-<ol><li>İki cihazı aynı Wi-Fi ağına veya Bluetooth PAN ağına bağlayın. Telefonda <b>Eşleştir</b> penceresinde Wi-Fi veya Bluetooth bağlantısını seçin ve ses aktarımını açın. Bluetooth için Windows PAN bağlantısı gerekir.</li><li>İlk eşleştirmede telefondan PC bağlantısını kopyalayın veya güvenli biçimde paylaşın ve buraya yapıştırın. Sonraki kullanımda kayıtlı bağlantı kullanılır. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
+<div id="status" role="status" aria-live="polite">Telefonunuzda Bluetooth bağlantısını hazırlayın ve sesi açın.</div>
+<ol><li>Telefon ve PC’yi Bluetooth ile eşleştirin. Telefonda Bluetooth internet paylaşımını açın, Windows’ta PAN ağına katılın ve telefonda <b>Ses Açık</b> durumuna geçin.</li><li>İlk eşleştirmede telefondan PC bağlantısını kopyalayın veya güvenli biçimde paylaşın ve buraya yapıştırın. Sonraki kullanımda kayıtlı bağlantı kullanılır. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
 <p>48 kHz stereo PCM · AES-256-GCM · İnternete ses gönderilmez. Tarayıcı veya işyeri ilkeleri sistem sesi paylaşımını engelleyebilir. Bu resmi HTML dosyasını bilgisayara kaydedip Chrome ya da Edge ile açın; yazılım kurulumu gerekmez.</p>
 </main><script>
 'use strict';
@@ -120,7 +120,7 @@ function connect(x){
   }else{if(x.sender||data.length!==FRAME+16)throw Error('Geçersiz ses çerçevesi.');const pcm=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce(s.counter++),tagLength:128},s.aes,data);play(x,s,pcm)}
  }).catch(e=>fail(x,e))};
  ws.onerror=()=>{status('Bağlantı kurulamadı. Telefon modu, IP, yerel ağ ve tarayıcı izinlerini kontrol edin.')};
- ws.onclose=()=>{s.ready=false;if(current!==x||x.session!==s||x.dead)return;clearTimeout(x.authTimer);status('Bağlantı kesildi. Yeniden deneniyor… Telefon ve PC aynı Wi-Fi veya Bluetooth PAN ağında olmalı.');x.retry=setTimeout(()=>connect(x),1800)};
+ ws.onclose=()=>{s.ready=false;if(current!==x||x.session!==s||x.dead)return;clearTimeout(x.authTimer);status('Bağlantı kesildi. Yeniden deneniyor… Telefon ve PC Bluetooth PAN ağına bağlı olmalı.');x.retry=setTimeout(()=>connect(x),1800)};
 }
 $('start').onclick=async()=>{
  if(current)return;
