@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         status = label("Hazır", 14f); root.addView(status, LinearLayout.LayoutParams(-1, -2))
         space(8)
         direction = spinner(listOf("Ses al • Hoparlör", "Ses gönder • Sistem sesi"))
-        transport = spinner(listOf("Wi-Fi / yerel ağ", "Bluetooth • Android cihaz"))
+        transport = spinner(listOf("Wi-Fi / yerel ağ", "Bluetooth • Android cihaz", "PC tarayıcı • Kurulumsuz"))
         root.addView(direction, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(transport, LinearLayout.LayoutParams(-1, dp(48)))
         local = label("", 13f); root.addView(local)
@@ -93,9 +93,9 @@ class MainActivity : Activity() {
         start.setTextColor(Color.WHITE); start.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(2,132,199))
         root.addView(start, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(btn("Bilgi / bağlantı yardımı") {
-            AlertDialog.Builder(this).setTitle("Cep Hoparlör").setMessage("Alıcıyı önce başlatın. Göndericide alıcının IP adresini (veya Android Bluetooth ayarlarında eşleştirilmiş cihazı) ve alıcı anahtarını girin. Windows yardımcı uygulaması Wi-Fi ile çalışır. 48 kHz stereo PCM. Android yalnızca yakalamaya izin veren uygulamaların medya/oyun sesini paylaşabilir; telefon ve konferans görüşmeleri garanti edilmez. Alıcı sesi Android'in seçili ses çıkışından çalar. Bağlantıyı bildirimden de durdurabilirsiniz.").setPositiveButton("Tamam", null).show()
+            AlertDialog.Builder(this).setTitle("Cep Hoparlör").setMessage("Alıcıyı önce başlatın. Göndericide alıcının IP adresini (veya Android Bluetooth ayarlarında eşleştirilmiş cihazı) ve alıcı anahtarını girin. PC tarayıcı modunda iki yönde de telefon IP ve anahtarını gösterir. Önce telefonu başlatın, bilgisayarda resmi Cep-Hoparlor-PC.html dosyasını Chrome veya Edge ile açın. Bilgisayardan ses göndermek için ekran/sekme paylaşımında ses seçeneğini etkinleştirin. 48 kHz stereo PCM. Android yalnızca yakalamaya izin veren uygulamaların medya/oyun sesini paylaşabilir; telefon ve konferans görüşmeleri garanti edilmez. Alıcı sesi Android'in seçili ses çıkışından çalar. Bağlantıyı bildirimden de durdurabilirsiniz.").setPositiveButton("Tamam", null).show()
         })
-        direction.setSelection(prefs.getInt("direction", 0)); transport.setSelection(prefs.getInt("transport", 0))
+        direction.setSelection(prefs.getInt("direction", 0)); transport.setSelection(prefs.getInt("transport", 2))
         val listener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(p: AdapterView<*>?) {}
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { refresh() }
@@ -107,14 +107,15 @@ class MainActivity : Activity() {
         if (filling) return
         filling = true
         val sender = direction.selectedItemPosition == 1; val bt = transport.selectedItemPosition == 1
-        host.visibility = if (sender) View.VISIBLE else View.GONE
+        val browser = transport.selectedItemPosition == 2
+        host.visibility = if (sender && !browser) View.VISIBLE else View.GONE
         select.visibility = if (sender && bt) View.VISIBLE else View.GONE
-        copy.visibility = if (!sender) View.VISIBLE else View.GONE; reset.visibility = copy.visibility
-        local.text = if (sender) "Alıcı adresini ve eşleştirme anahtarını girin" else if (bt) "Bluetooth eşleştirmesi Android ayarlarında yapılır" else "Alıcı IP: ${addresses()} • ${Wire.PORT}"
+        copy.visibility = if (!sender || browser) View.VISIBLE else View.GONE; reset.visibility = copy.visibility
+        local.text = if (browser) "PC tarayıcı • Telefon IP: ${addresses()} • ${BrowserLink.PORT}\nCep-Hoparlor-PC.html dosyasını Chrome / Edge ile açın." else if (sender) "Alıcı adresini ve eşleştirme anahtarını girin" else if (bt) "Bluetooth eşleştirmesi Android ayarlarında yapılır" else "Alıcı IP: ${addresses()} • ${Wire.PORT}"
         host.setText(prefs.getString(if (bt) "btHost" else "wifiHost", ""))
-        secret.setText(if (sender) prefs.getString("remoteKey", "") else pairingKey())
-        secret.isFocusable = sender; secret.isFocusableInTouchMode = sender; secret.isCursorVisible = sender
-        if (!sender) secret.keyListener = null else if (secret.keyListener == null) secret.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        secret.setText(if (sender && !browser) prefs.getString("remoteKey", "") else pairingKey())
+        secret.isFocusable = sender && !browser; secret.isFocusableInTouchMode = sender && !browser; secret.isCursorVisible = sender && !browser
+        if (!sender || browser) secret.keyListener = null else if (secret.keyListener == null) secret.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         filling = false
     }
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
@@ -131,17 +132,18 @@ class MainActivity : Activity() {
     }
     private fun requestStart() {
         val sender = direction.selectedItemPosition == 1; val bt = transport.selectedItemPosition == 1
+        val browser = transport.selectedItemPosition == 2
         if (bt && !askBt()) return
         if (sender && !has(Manifest.permission.RECORD_AUDIO)) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 10); return }
         if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS) && !prefs.getBoolean("notificationAsked", false)) {
             prefs.edit().putBoolean("notificationAsked", true).apply(); requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11); return
         }
         val address = host.text.toString().trim()
-        val key = if (sender) secret.text.toString().trim() else pairingKey()
-        if (runCatching { Wire.key(key) }.isFailure || sender && address.isBlank()) { Toast.makeText(this, "Geçerli alıcı adresi ve anahtarı girin.", Toast.LENGTH_LONG).show(); return }
+        val key = if (sender && !browser) secret.text.toString().trim() else pairingKey()
+        if (runCatching { Wire.key(key) }.isFailure || sender && !browser && address.isBlank()) { Toast.makeText(this, "Geçerli alıcı adresi ve anahtarı girin.", Toast.LENGTH_LONG).show(); return }
         prefs.edit().putInt("direction", direction.selectedItemPosition).putInt("transport", transport.selectedItemPosition).apply()
-        if (sender) prefs.edit().putString(if (bt) "btHost" else "wifiHost", address).putString("remoteKey", key).apply()
-        val intent = Intent(this, AudioService::class.java).putExtra("sender", sender).putExtra("bt", bt).putExtra("host", address).putExtra("secret", key)
+        if (sender && !browser) prefs.edit().putString(if (bt) "btHost" else "wifiHost", address).putString("remoteKey", key).apply()
+        val intent = Intent(this, AudioService::class.java).putExtra("sender", sender).putExtra("bt", bt).putExtra("browser", browser).putExtra("host", address).putExtra("secret", key)
         if (sender) {
             pending = intent
             startActivityForResult(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(), 12)

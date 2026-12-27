@@ -43,6 +43,7 @@ class AudioService : Service() {
         running = true; status = "Bağlantı hazırlanıyor"; lastAudio = 0
         val sender = intent.getBooleanExtra("sender", false)
         val bt = intent.getBooleanExtra("bt", false)
+        val browser = intent.getBooleanExtra("browser", false)
         val host = intent.getStringExtra("host").orEmpty()
         val secret = intent.getStringExtra("secret").orEmpty()
         try {
@@ -67,7 +68,7 @@ class AudioService : Service() {
             }
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CepHoparlor:audio").also { it.acquire() }
             val key = Wire.key(secret)
-            worker = Thread({ loop(sender, bt, host, key) }, "cep-audio").also { it.start() }
+            worker = Thread({ loop(sender, bt, browser, host, key) }, "cep-audio").also { it.start() }
         } catch (e: Exception) {
             status = e.message ?: "Başlatılamadı"; stopSelf()
         }
@@ -75,7 +76,15 @@ class AudioService : Service() {
     }
     private data class Link(val input: InputStream, val output: OutputStream, val close: Closeable)
     @Suppress("MissingPermission")
-    private fun connect(sender: Boolean, bt: Boolean, host: String): Link {
+    private fun connect(sender: Boolean, bt: Boolean, browser: Boolean, host: String): Link {
+        if (browser) {
+            val server = ServerSocket()
+            server.reuseAddress = true; attach(server, true); server.bind(InetSocketAddress(BrowserLink.PORT))
+            val socket = server.accept(); attach(socket); server.close()
+            socket.tcpNoDelay = true; socket.soTimeout = 7000
+            val link = BrowserLink(socket)
+            return Link(link.input, link.output, socket)
+        }
         if (bt) {
             val adapter = getSystemService(BluetoothManager::class.java).adapter ?: error("Bluetooth desteklenmiyor")
             check(adapter.isEnabled) { "Bluetooth kapalı" }
@@ -102,11 +111,11 @@ class AudioService : Service() {
         socket.soTimeout = 7000
         return Link(socket.getInputStream(), socket.getOutputStream(), socket)
     }
-    private fun loop(sender: Boolean, bt: Boolean, host: String, key: ByteArray) {
+    private fun loop(sender: Boolean, bt: Boolean, browser: Boolean, host: String, key: ByteArray) {
         while (alive.get()) {
             try {
-                status = if (sender) "Bağlanılıyor…" else "Eşleşen cihaz bekleniyor…"
-                val link = connect(sender, bt, host)
+                status = if (browser) "PC tarayıcısı bekleniyor…" else if (sender) "Bağlanılıyor…" else "Eşleşen cihaz bekleniyor…"
+                val link = connect(sender, bt, browser, host)
                 link.close.use {
                     val input = DataInputStream(BufferedInputStream(link.input))
                     val out = BufferedOutputStream(link.output)

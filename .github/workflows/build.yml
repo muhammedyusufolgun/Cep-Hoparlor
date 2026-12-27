@@ -1,4 +1,4 @@
-name: Cep Hoparlör • APK ve Windows
+name: Cep Hoparlör • APK ve Kurulumsuz PC
 on:
   push:
     branches: [main]
@@ -26,33 +26,15 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Cep-Hoparlor.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Cep-Hoparlor.apk
-          (cd dist && sha256sum Cep-Hoparlor.apk > Cep-Hoparlor.apk.sha256)
+          cp browser/Cep-Hoparlor-PC.html dist/Cep-Hoparlor-PC.html
+          (cd dist && sha256sum Cep-Hoparlor.apk Cep-Hoparlor-PC.html > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: Cep-Hoparlor-APK
           path: dist/*
           if-no-files-found: error
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - run: dotnet publish windows/CepHoparlor.csproj -c Release -r win-x64 --self-contained true -o publish
-      - shell: pwsh
-        run: |
-          Compress-Archive -Path publish/* -DestinationPath Cep-Hoparlor-Windows.zip
-          (Get-FileHash Cep-Hoparlor-Windows.zip -Algorithm SHA256).Hash | Set-Content Cep-Hoparlor-Windows.zip.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Cep-Hoparlor-Windows
-          path: |
-            Cep-Hoparlor-Windows.zip
-            Cep-Hoparlor-Windows.zip.sha256
-          if-no-files-found: error
   release:
-    needs: [android, windows]
+    needs: [android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,4 +47,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.0 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Windows x64 yardımcı uygulaması dahildir."
+          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.1 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Kurulumsuz PC HTML dosyası dahildir. Güncel Chrome/Edge ve ses paylaşımı izni gerekir."

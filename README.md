@@ -24,3 +24,14 @@
 Android: JDK 17, Android SDK 35, Gradle 8.11.1: `gradle :app:assembleDebug :app:lintDebug`.
 Windows: .NET 8: `dotnet publish windows/CepHoparlor.csproj -c Release -r win-x64 --self-contained true`.
 GitHub Actions APK imzasını kontrol eder, SHA-256 dosyası üretir, Windows ZIP ile beraber Releases sayfasına yükler. Fiziksel ses testi ayrıca yapılmalıdır.
+
+## 1.1 — Bilgisayarda kurulum gerektirmeyen tarayıcı modu (önerilen)
+
+1. Yeni APK'yı yükleyin. Telefonda **PC tarayıcı • Kurulumsuz** bağlantı türünü ve istediğiniz yönü seçip Başlat'a basın. Telefon IP ve anahtar gösterir.
+2. [Releases](https://github.com/muhammedyusufolgun/Cep-Hoparlor/releases) sayfasından **Cep-Hoparlor-PC.html** dosyasını PC'ye kaydedin. Dosyayı güncel Chrome veya Edge ile açın; EXE, uzantı, sürücü veya kurulum gerekmez.
+3. Tarayıcıda telefonun ters ses yönünü, ekrandaki özel IPv4 adresini ve anahtarı girin. Yerel ağ izni sorulursa kendi telefonunuz için onaylayın.
+4. PC sesini telefona iletirken paylaşım penceresinde ekran veya sekme seçin ve ses paylaşımını etkinleştirin. Görüntü işlenmez veya aktarılmaz; yalnızca ses kullanılır. Sistem/konferans sesinin paylaşılabilirliği tarayıcı, işletim sistemi ve kurum ilkelerine bağlıdır. Desteklenmiyorsa güvenlik ayarlarını zayıflatmayın.
+5. Android'den PC'ye aktarım için telefonda sistem sesi yakalama izni gerekir. PC tarayıcısında ses al modunu seçin.
+6. Tarayıcı modu doğrudan yerel WebSocket TCP 45679 kullanır. Önceki AES-256-GCM/HMAC protokolü aynı şekilde uygulanır, ses verisi şifrelidir. HTML'yi güvenilir GitHub Release üzerinden indirin, anahtarı paylaşmayın. Bluetooth tarayıcı aktarımı yoktur; eski Android-Android Wi-Fi/Bluetooth modları korunmuştur.
+
+Bu sürümün derleme çıktıları APK, HTML ve SHA256SUMS.txt dosyalarıdır. Önceki Windows yardımcı uygulaması kaynak kodda geriye dönük alternatif olarak kalır; kurulumsuz mod için gerekli değildir. Tarayıcı desteği ve fiziksel cihaz ses aktarımı ayrıca denenmelidir.

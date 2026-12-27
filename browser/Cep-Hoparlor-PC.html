@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src ws:; base-uri 'none'; form-action 'none'"><title>Cep Hoparlör – PC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#17232e;font:15px system-ui,Segoe UI,sans-serif}main{max-width:520px;margin:30px auto;padding:20px;background:white;border:1px solid #dce3ea;border-radius:12px}h1{margin:0;background:#111;color:#fff;text-align:center;padding:13px;border-radius:16px;font-size:22px}.speaker{border-radius:100%;width:152px;height:152px;margin:24px auto 8px;display:grid;place-content:center;background:#f0f3f6;color:#263c4a;border:1px solid #d4dce4;transition:background .12s}.speaker.active{background:#a9e0ff;color:#075985}.signature{text-align:center;color:#a6aeb6;font-size:12px;margin-bottom:22px}label{display:block;font-weight:600;margin:14px 0 5px}input,select,button{width:100%;padding:11px 12px;border:1px solid #c8d1da;border-radius:6px;font:inherit}button{margin-top:15px;background:#0284c7;color:white;font-weight:650;cursor:pointer;border:0}button:disabled{opacity:.55;cursor:default}#status{min-height:48px;padding:12px;background:#f2f7fb;border-radius:6px;margin:14px 0;overflow-wrap:anywhere}p,li{font-size:13px;line-height:1.5;color:#43525f}ol{padding-left:20px}.hide{display:none}@media(max-width:560px){main{margin:8px;border-radius:8px}}
+</style></head>
+<body><main><h1>Cep Hoparlör</h1><div class="speaker" id="speaker" aria-label="Ses göstergesi"><svg width="94" height="94" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M8 35h20L52 15v70L28 65H8z"/><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M62 34q22 16 0 32M73 22q35 28 0 56"/></svg></div><div class="signature">Muhammed Yusuf OLGUN</div>
+<label for="mode">PC ses yönü</label><select id="mode"><option value="send">PC sesini telefondan çal</option><option value="receive">Telefon sesini PC'den çal</option></select>
+<label for="ip">Telefonun yerel IP adresi</label><input id="ip" placeholder="192.168.1.25" inputmode="decimal" autocomplete="off">
+<label for="key">Telefondaki eşleştirme anahtarı</label><input id="key" type="password" placeholder="43 karakterli anahtar" autocomplete="off" spellcheck="false">
+<button id="start">Bağlan ve başlat</button><button id="stop" class="hide">Durdur</button>
+<div id="status" role="status" aria-live="polite">Telefonunuzda PC tarayıcı modunu başlatın.</div>
+<ol><li>İki cihazı aynı yerel ağa bağlayın. Telefonda <b>PC tarayıcı • Kurulumsuz</b> seçin, PC'nin ters ses yönünü seçin ve Başlat'a basın.</li><li>Yukarıya telefon IP'sini ve eşleştirme anahtarını girin. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
+<p>48 kHz stereo PCM · AES-256-GCM · İnternete ses gönderilmez. Tarayıcı veya işyeri ilkeleri sistem sesi paylaşımını engelleyebilir. Bu resmi HTML dosyasını bilgisayara kaydedip Chrome ya da Edge ile açın; yazılım kurulumu gerekmez.</p>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id), status=(s)=>$('status').textContent=s;
+const enc=new TextEncoder(), FRAME=3840, PORT=45679;
+let current=null, activity=0;
+setInterval(()=>$('speaker').classList.toggle('active',performance.now()-activity<240 && activity>0),80);
+const concat=(...a)=>{const b=new Uint8Array(a.reduce((n,x)=>n+x.byteLength,0));let i=0;for(const x of a){b.set(new Uint8Array(x),i);i+=x.byteLength}return b};
+const equal=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a[i]^b[i];return d===0};
+const randomness=()=>crypto.getRandomValues(new Uint8Array(32));
+async function hmac(k,label,c,s){return new Uint8Array(await crypto.subtle.sign('HMAC',k,concat(enc.encode(label),c,s)))}
+function nonce(n){const b=new Uint8Array(12);new DataView(b.buffer).setBigUint64(4,n);return b}
+function keyBytes(t){const b=atob(t.trim().replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-t.trim().length%4)%4));if(b.length!==32)throw Error('Anahtar 32 bayt olmalı.');return Uint8Array.from(b,x=>x.charCodeAt(0))}
+function validIp(ip){const parts=ip.split('.');if(parts.length!==4||parts.some(x=>!/^\d{1,3}$/.test(x)||+x>255||String(+x)!==x))return false;return +parts[0]===10||+parts[0]===192&&+parts[1]===168||+parts[0]===172&&+parts[1]>=16&&+parts[1]<=31}
+function activePCM(data){const v=new DataView(data);for(let i=0;i<data.byteLength;i+=2)if(Math.abs(v.getInt16(i,true))>16){activity=performance.now();return}}
+function controls(on){$('start').classList.toggle('hide',on);$('stop').classList.toggle('hide',!on);for(const id of ['mode','ip','key'])$(id).disabled=on}
+function stop(message='Durduruldu'){const x=current;current=null;if(x){x.dead=true;clearTimeout(x.retry);clearTimeout(x.authTimer);if(x.ws)x.ws.close();if(x.stream)for(const t of x.stream.getTracks())t.stop();if(x.worklet)x.worklet.disconnect();if(x.ctx)x.ctx.close().catch(()=>{});}activity=0;controls(false);status(message)}
+$('stop').onclick=()=>stop();
+function fail(x,e){if(current===x)stop(e.message||String(e))}
+const workletCode=`
+class PCM extends AudioWorkletProcessor {
+ constructor(){super();this.buffer=new ArrayBuffer(3840);this.dv=new DataView(this.buffer);this.p=0}
+ process(inputs){const a=inputs[0];if(!a||!a.length)return true;for(let i=0;i<a[0].length;i++){for(let c=0;c<2;c++){const f=Math.max(-1,Math.min(1,(a[c]||a[0])[i]||0));this.dv.setInt16(this.p,f<0?f*32768:f*32767,true);this.p+=2}if(this.p===3840){this.port.postMessage(this.buffer,[this.buffer]);this.buffer=new ArrayBuffer(3840);this.dv=new DataView(this.buffer);this.p=0}}return true}
+}
+registerProcessor('pcm',PCM)`;
+async function prepareCapture(x){
+ if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Tarayıcı bu yerel dosyada ekran/ses paylaşımına izin vermiyor. Güncel Chrome veya Edge kullanın.');
+ // Capture is requested directly from the user click; video is never read or sent.
+ x.stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include',windowAudio:'system',selfBrowserSurface:'exclude'});
+ if(current!==x){x.stream.getTracks().forEach(t=>t.stop());return}
+ if(!x.stream.getAudioTracks().length)throw Error('Ses paylaşımı seçilmedi veya bu kaynakta desteklenmiyor. Yeniden başlatıp ses paylaşımını işaretleyin.');
+ for(const t of x.stream.getTracks())t.addEventListener('ended',()=>{if(current===x)stop('Ekran/ses paylaşımı sona erdi.')});
+ const url=URL.createObjectURL(new Blob([workletCode],{type:'text/javascript'}));
+ try{await x.ctx.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+ if(current!==x)return;
+ const source=x.ctx.createMediaStreamSource(new MediaStream(x.stream.getAudioTracks()));
+ x.worklet=new AudioWorkletNode(x.ctx,'pcm',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
+ // Output is deliberately silent; no duplicate playback from this page.
+ source.connect(x.worklet);const mute=x.ctx.createGain();mute.gain.value=0;x.worklet.connect(mute).connect(x.ctx.destination);
+ x.worklet.port.onmessage=e=>{const session=x.session;if(!session||!session.ready||session.ws.readyState!==1||session.pending>3||session.ws.bufferedAmount>FRAME*8)return;session.pending++;const pcm=e.data;session.tx=session.tx.then(async()=>{if(x.session!==session||!session.ready||session.ws.readyState!==1)return;const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce(session.counter++),tagLength:128},session.aes,pcm);if(x.session===session&&session.ws.readyState===1){session.ws.send(encrypted);activePCM(pcm)}}).catch(()=>session.ws.close()).finally(()=>session.pending--)};
+}
+function play(x,s,pcm){if(x.session!==s||x.dead)return;const now=x.ctx.currentTime;if(s.next>now+.22)return;const buf=x.ctx.createBuffer(2,960,48000),d=new DataView(pcm);for(let i=0;i<960;i++)for(let c=0;c<2;c++)buf.getChannelData(c)[i]=d.getInt16(i*4+c*2,true)/32768;const src=x.ctx.createBufferSource();src.buffer=buf;src.connect(x.ctx.destination);s.next=Math.max(s.next,now+.045);src.start(s.next);s.next+=.02;activePCM(pcm)}
+function connect(x){
+ if(current!==x||x.dead)return;
+ status('Telefona bağlanılıyor… Yerel ağ izni istenebilir.');
+ const ws=new WebSocket('ws://'+x.ip+':'+PORT+'/audio');
+ ws.binaryType='arraybuffer';x.ws=ws;
+ const s={ws,ready:false,counter:0n,next:0,pending:0,tx:Promise.resolve(),rx:Promise.resolve(),step:0};
+ x.session=s;let c,salt;
+ const ready=async()=>{s.aes=await crypto.subtle.importKey('raw',await hmac(x.hmac,'CH1 audio',c,salt),'AES-GCM',false,['encrypt','decrypt']);s.ready=true;clearTimeout(x.authTimer);status(x.sender?'Güvenli bağlantı • PC sesi telefona gönderiliyor.':'Güvenli bağlantı • Telefon sesi PC’de çalıyor.')};
+ x.authTimer=setTimeout(()=>ws.close(),9000);
+ ws.onopen=()=>{if(x.sender){c=randomness();ws.send(c)}};
+ ws.onmessage=e=>{const data=new Uint8Array(e.data);s.rx=s.rx.then(async()=>{
+  if(x.session!==s||current!==x)return;
+  if(!s.ready){
+   if(x.sender){if(data.length!==64)throw Error('Eşleştirme yanıtı geçersiz.');salt=data.slice(0,32);if(!equal(data.slice(32),await hmac(x.hmac,'CH1 receiver',c,salt)))throw Error('Eşleştirme anahtarı uyuşmuyor.');ws.send(await hmac(x.hmac,'CH1 sender',c,salt));await ready()}
+   else if(s.step===0){if(data.length!==32)throw Error('Eşleştirme isteği geçersiz.');c=data;salt=randomness();ws.send(concat(salt,await hmac(x.hmac,'CH1 receiver',c,salt)));s.step=1}
+   else{if(!equal(data,await hmac(x.hmac,'CH1 sender',c,salt)))throw Error('Eşleştirme anahtarı uyuşmuyor.');await ready()}
+  }else{if(x.sender||data.length!==FRAME+16)throw Error('Geçersiz ses çerçevesi.');const pcm=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce(s.counter++),tagLength:128},s.aes,data);play(x,s,pcm)}
+ }).catch(e=>fail(x,e))};
+ ws.onerror=()=>{status('Bağlantı kurulamadı. Telefon modu, IP, yerel ağ ve tarayıcı izinlerini kontrol edin.')};
+ ws.onclose=()=>{s.ready=false;clearTimeout(x.authTimer);if(current!==x||x.dead)return;status('Bağlantı kesildi. Yeniden deneniyor… Telefon ve PC aynı ağda olmalı.');x.retry=setTimeout(()=>connect(x),1800)};
+}
+$('start').onclick=async()=>{
+ if(current)return;
+ if(!window.isSecureContext||!crypto.subtle){status('Güvenli tarayıcı bağlamı yok. Dosyayı bilgisayara kaydedip güncel Chrome veya Edge ile açın.');return}
+ const ip=$('ip').value.trim();if(!validIp(ip)){status('Telefonun gösterdiği özel IPv4 adresini girin (10.x, 172.16–31.x, 192.168.x).');return}
+ let key;try{key=keyBytes($('key').value)}catch(e){status(e.message);return}
+ const x={ip,sender:$('mode').value==='send',dead:false};current=x;controls(true);
+ try{
+  x.ctx=new AudioContext({sampleRate:48000,latencyHint:'interactive'});
+  if(x.ctx.sampleRate!==48000)throw Error('Tarayıcı 48 kHz ses bağlamını desteklemiyor.');
+  const resume=x.ctx.resume();
+  // Preserve transient user activation for the screen picker.
+  const capture=x.sender?prepareCapture(x):Promise.resolve();
+  await Promise.all([resume,capture]);if(current!==x)return;
+  x.hmac=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);key.fill(0);if(current===x)connect(x)
+ }catch(e){key?.fill(0);fail(x,e)}
+};
+window.addEventListener('pagehide',()=>{if(current)stop()});
+</script></body></html>
