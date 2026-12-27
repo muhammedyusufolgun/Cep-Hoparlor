@@ -35,3 +35,11 @@ GitHub Actions APK imzasını kontrol eder, SHA-256 dosyası üretir, Windows ZI
 6. Tarayıcı modu doğrudan yerel WebSocket TCP 45679 kullanır. Önceki AES-256-GCM/HMAC protokolü aynı şekilde uygulanır, ses verisi şifrelidir. HTML'yi güvenilir GitHub Release üzerinden indirin, anahtarı paylaşmayın. Bluetooth tarayıcı aktarımı yoktur; eski Android-Android Wi-Fi/Bluetooth modları korunmuştur.
 
 Bu sürümün derleme çıktıları APK, HTML ve SHA256SUMS.txt dosyalarıdır. Önceki Windows yardımcı uygulaması kaynak kodda geriye dönük alternatif olarak kalır; kurulumsuz mod için gerekli değildir. Tarayıcı desteği ve fiziksel cihaz ses aktarımı ayrıca denenmelidir.
+
+## 1.2 — PC Bluetooth PAN ve Aç/Kapat anahtarı
+
+- PC'nin sesini telefonda duymak için telefonda **Ses al • Hoparlör**, **PC Bluetooth PAN • Kurulumsuz** seçeneklerini seçin.
+- Telefon ve PC'yi sistem Bluetooth ayarlarından eşleştirin. Telefonda Bluetooth internet paylaşımını açın. Windows 11 Bluetooth ve cihazlar > Cihazlar ekranından telefonun PAN ağına katılın (Access Point/Erişim noktası).
+- Uygulama tanınabilir Bluetooth PAN ağ arayüzünün özel IPv4 adresini gösterir. Ses aktarımı anahtarını açın. PC'deki HTML'ye bu IP ve anahtarı girin, PC sesini telefondan çal seçeneğini seçip paylaşılacak ekran veya sekmede ses paylaşımını işaretleyin.
+- Aç/Kapat yalnızca Cep Hoparlör ses aktarımını başlatır / durdurur. Android'in Bluetooth ve internet paylaşım ayarları sistem ayarlarından yönetilir. PAN modu yalnızca tanınan PAN arayüzüne bağlanır, Wi-Fi'ye sessizce geçmez. Cihaz PAN desteklemiyorsa ya da arayüz uygulamaya görünmüyorsa bu mod kullanılamaz.
+- Bluetooth eşleştirmesi tek başına PC'de standart A2DP hoparlör oluşturmaz. Bluetooth PAN, IP üzerinden tarayıcı sesini taşır; PC uygulaması kurulmaz. Ham 48 kHz stereo ses yaklaşık 1.536 Mbit/s gerektirir; Bluetooth PAN'ın gerçek bant genişliği yetersizse kesinti olabilir. HD için Wi-Fi tercih edilir. Fiziksel PAN testi yapılmamıştır.

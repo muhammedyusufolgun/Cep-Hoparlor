@@ -8,8 +8,8 @@
 <label for="ip">Telefonun yerel IP adresi</label><input id="ip" placeholder="192.168.1.25" inputmode="decimal" autocomplete="off">
 <label for="key">Telefondaki eşleştirme anahtarı</label><input id="key" type="password" placeholder="43 karakterli anahtar" autocomplete="off" spellcheck="false">
 <button id="start">Bağlan ve başlat</button><button id="stop" class="hide">Durdur</button>
-<div id="status" role="status" aria-live="polite">Telefonunuzda PC tarayıcı modunu başlatın.</div>
-<ol><li>İki cihazı aynı yerel ağa bağlayın. Telefonda <b>PC tarayıcı • Kurulumsuz</b> seçin, PC'nin ters ses yönünü seçin ve Başlat'a basın.</li><li>Yukarıya telefon IP'sini ve eşleştirme anahtarını girin. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
+<div id="status" role="status" aria-live="polite">Telefonunuzda PC Wi-Fi veya PC Bluetooth PAN modunu açın.</div>
+<ol><li>İki cihazı aynı Wi-Fi ağına veya Bluetooth PAN ağına bağlayın. Telefonda <b>PC Wi-Fi • Kurulumsuz</b> ya da <b>PC Bluetooth PAN • Kurulumsuz</b> seçin, PC'nin ters ses yönünü seçin ve ses aktarımını açın. Bluetooth için Windows PAN bağlantısı gerekir.</li><li>Yukarıya telefon IP'sini ve eşleştirme anahtarını girin. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
 <p>48 kHz stereo PCM · AES-256-GCM · İnternete ses gönderilmez. Tarayıcı veya işyeri ilkeleri sistem sesi paylaşımını engelleyebilir. Bu resmi HTML dosyasını bilgisayara kaydedip Chrome ya da Edge ile açın; yazılım kurulumu gerekmez.</p>
 </main><script>
 'use strict';
@@ -71,7 +71,7 @@ function connect(x){
   }else{if(x.sender||data.length!==FRAME+16)throw Error('Geçersiz ses çerçevesi.');const pcm=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce(s.counter++),tagLength:128},s.aes,data);play(x,s,pcm)}
  }).catch(e=>fail(x,e))};
  ws.onerror=()=>{status('Bağlantı kurulamadı. Telefon modu, IP, yerel ağ ve tarayıcı izinlerini kontrol edin.')};
- ws.onclose=()=>{s.ready=false;clearTimeout(x.authTimer);if(current!==x||x.dead)return;status('Bağlantı kesildi. Yeniden deneniyor… Telefon ve PC aynı ağda olmalı.');x.retry=setTimeout(()=>connect(x),1800)};
+ ws.onclose=()=>{s.ready=false;clearTimeout(x.authTimer);if(current!==x||x.dead)return;status('Bağlantı kesildi. Yeniden deneniyor… Telefon ve PC aynı Wi-Fi veya Bluetooth PAN ağında olmalı.');x.retry=setTimeout(()=>connect(x),1800)};
 }
 $('start').onclick=async()=>{
  if(current)return;

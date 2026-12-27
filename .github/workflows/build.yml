@@ -47,4 +47,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.1 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Kurulumsuz PC HTML dosyası dahildir. Güncel Chrome/Edge ve ses paylaşımı izni gerekir."
+          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.2 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Kurulumsuz PC HTML dosyası dahildir. Güncel Chrome/Edge ve ses paylaşımı izni gerekir."
