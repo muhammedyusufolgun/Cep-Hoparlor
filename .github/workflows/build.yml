@@ -1,0 +1,65 @@
+name: Cep Hoparlör • APK ve Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Cep-Hoparlor.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Cep-Hoparlor.apk
+          (cd dist && sha256sum Cep-Hoparlor.apk > Cep-Hoparlor.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cep-Hoparlor-APK
+          path: dist/*
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish windows/CepHoparlor.csproj -c Release -r win-x64 --self-contained true -o publish
+      - shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath Cep-Hoparlor-Windows.zip
+          (Get-FileHash Cep-Hoparlor-Windows.zip -Algorithm SHA256).Hash | Set-Content Cep-Hoparlor-Windows.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cep-Hoparlor-Windows
+          path: |
+            Cep-Hoparlor-Windows.zip
+            Cep-Hoparlor-Windows.zip.sha256
+          if-no-files-found: error
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish verified build outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.0 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Windows x64 yardımcı uygulaması dahildir."
