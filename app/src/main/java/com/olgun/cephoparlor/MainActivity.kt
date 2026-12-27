@@ -90,12 +90,16 @@ class MainActivity : Activity() {
         root.addView(label("Muhammed Yusuf OLGUN",13f,Color.rgb(199,203,208)))
         space(26)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        start = btn("Ses aktarımı Kapalı") {
+        start = btn("Ses Kapalı") {
             if (AudioService.running) {
                 stopService(Intent(this, AudioService::class.java))
             } else requestStart()
         }
         pair = btn("Eşleştir") { showPairing() }
+        start.isSingleLine = true; pair.isSingleLine = true
+        start.textSize = 16f; pair.textSize = 16f
+        pair.background = shape(Color.rgb(255,167,38))
+        pair.setTextColor(Color.rgb(50,32,12))
         row.addView(start,LinearLayout.LayoutParams(0,dp(52),1f))
         row.addView(Space(this),LinearLayout.LayoutParams(dp(13),1))
         row.addView(pair,LinearLayout.LayoutParams(0,dp(52),1f))
@@ -110,7 +114,7 @@ class MainActivity : Activity() {
         val active = running && AudioService.lastAudio > 0 && SystemClock.elapsedRealtime() - AudioService.lastAudio < 240
         if (speaker.active != active) { speaker.active = active; speaker.invalidate() }
         if (shownRunning != running) {
-            start.text = if (running) "Ses aktarımı Açık" else "Ses aktarımı Kapalı"
+            start.text = if (running) "Ses Açık" else "Ses Kapalı"
             start.background = shape(if (running) Color.rgb(169,224,255) else Color.rgb(235,239,243))
             start.setTextColor(if (running) Color.rgb(7,89,133) else Color.rgb(33,42,51))
             shownRunning = running
@@ -146,6 +150,20 @@ class MainActivity : Activity() {
         val keyLabel = label("Eşleştirme anahtarı",13f); keyLabel.setPadding(0,dp(14),0,dp(4)); content.addView(keyLabel)
         val key = label(pairingKey(),13f).apply { setTextIsSelectable(true); typeface = Typeface.MONOSPACE; setPadding(dp(6),dp(10),dp(6),dp(10)); background = rounded(Color.rgb(241,245,249),8) }
         content.addView(key,LinearLayout.LayoutParams(-1,-2))
+        val replace = btn("Eşleşmeyi değiştir") {
+            if (AudioService.running) {
+                Toast.makeText(this,"Eşleşmeyi değiştirmek için önce sesi kapatın.",Toast.LENGTH_LONG).show()
+            } else {
+                AlertDialog.Builder(this).setTitle("Eşleşmeyi değiştir")
+                    .setMessage("Eski anahtar geçersiz olacak. Yeni cihazda yeni anahtarı kullanın.")
+                    .setPositiveButton("Değiştir") { _,_ ->
+                        val newKey = Wire.newKey()
+                        prefs.edit().putString("localKey",newKey).remove("pairedMode").apply()
+                        key.text = newKey
+                    }.setNegativeButton("Vazgeç",null).show()
+            }
+        }
+        content.addView(replace,LinearLayout.LayoutParams(-1,dp(46)))
         val hint = label("",12f,Color.rgb(100,116,139)).apply { setPadding(0,dp(12),0,0) }
         content.addView(hint,LinearLayout.LayoutParams(-1,-2))
         pairMode = chooser; pairInfo = info
@@ -153,7 +171,8 @@ class MainActivity : Activity() {
             val selected = chooser.selectedItemPosition
             btSettings.visibility = if (selected == 1 || selected == 3) View.VISIBLE else View.GONE
             tetherSettings.visibility = if (selected == 3) View.VISIBLE else View.GONE
-            hint.text = if (selected >= 2) "Bilgisayarda Cep-Hoparlor-PC.html dosyasını açın, telefon IP'sini ve anahtarını girin. Ses paylaşımına izin verin." else "Uyumlu gönderici cihazda bu anahtarı girin."
+            val saved = if (prefs.getInt("pairedMode",-1) == selected) "Kayıtlı eşleşme • yeniden tanımlamak gerekmez. " else ""
+            hint.text = saved + if (selected >= 2) "Bilgisayarda Cep-Hoparlor-PC.html dosyasını açın, telefon IP'sini ve anahtarını ilk kez girin. Ses paylaşımına izin verin." else "Uyumlu gönderici cihazda bu anahtarı girin."
             updatePairInfo()
         }
         chooser.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -177,10 +196,6 @@ class MainActivity : Activity() {
         if (AudioService.running || launchPending) return
         val mode = mode()
         val bt = mode == 1; val pan = mode == 3; val browser = mode >= 2
-        if (pan && PanAddress.find() == null) {
-            Toast.makeText(this,"Önce telefonun Bluetooth paylaşımını ve PC PAN bağlantısını açın.",Toast.LENGTH_LONG).show()
-            showPairing(); return
-        }
         if (bt && Build.VERSION.SDK_INT >= 31 && !has(Manifest.permission.BLUETOOTH_CONNECT)) {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT),9); return
         }

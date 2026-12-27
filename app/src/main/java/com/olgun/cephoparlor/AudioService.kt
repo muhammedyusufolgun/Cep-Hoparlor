@@ -69,7 +69,16 @@ class AudioService : Service() {
             server.reuseAddress = true; attach(server, true)
             val address = if (pan) PanAddress.find() ?: throw IOException("Bluetooth PAN IP yok") else null
             server.bind(InetSocketAddress(address, BrowserLink.PORT))
-            val socket = server.accept(); attach(socket); server.close()
+            // PAN may disappear while the listener is idle; periodically rebind if its IP changes.
+            server.soTimeout = 1500
+            var accepted: Socket? = null
+            while (alive.get() && accepted == null) {
+                try { accepted = server.accept() } catch (_: SocketTimeoutException) {
+                    if (pan && PanAddress.find() != address) throw IOException("Bluetooth PAN bağlantısı değişti")
+                }
+            }
+            val socket = accepted ?: throw IOException("Durduruldu")
+            attach(socket); server.close()
             socket.tcpNoDelay = true; socket.soTimeout = 7000
             val link = BrowserLink(socket)
             return Link(link.input, link.output, socket)
@@ -100,6 +109,8 @@ class AudioService : Service() {
                     val timeout = Runnable { runCatching { link.close.close() } }
                     main.postDelayed(timeout, 8000)
                     val session = try { Wire.handshake(input, out, key, false) } finally { main.removeCallbacks(timeout) }
+                    getSharedPreferences("pairing", MODE_PRIVATE).edit()
+                        .putInt("pairedMode", if (pan) 3 else if (browser) 2 else if (bt) 1 else 0).apply()
                     status = "Bağlandı • Ses alınıyor"
                     receive(session, input)
                 }

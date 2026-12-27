@@ -49,3 +49,9 @@ Bu sürümün derleme çıktıları APK, HTML ve SHA256SUMS.txt dosyalarıdır. 
 Android uygulaması artık yalnızca ses alır; mikrofon ve ekran/sistem sesi yakalama izinleri kaldırılmıştır. Ana ekranda hoparlör alanı, imza, oval köşeli **Ses aktarımı Kapalı/Açık** ve **Eşleştir** butonları bulunur. Ses sinyali alındığında çemberin içi açık mavi; sessizlikte açık gri olur. Açık aktarım düğmesi de açık mavidir.
 
 Bağlantı türü, IP ve seçilebilir eşleştirme anahtarı yalnızca Eşleştir penceresinde gösterilir. PC tarafında resmi HTML dosyası yalnızca bilgisayar sesini telefona gönderir; uygulama kurulumu gerekmez. Önceki sürüm anahtarı yükseltmede bir kez güvenlik için yenilenir; bilgisayarda yeni anahtarı girin. Önceki Android gönderici özelliği bu sürümde yoktur. Fiziksel cihaz testleri ayrıca yapılmalıdır.
+
+## 1.4 — Hatırlanan eşleşme ve kısa butonlar
+
+Ana ekranda tek satır **Ses Kapalı / Ses Açık** ve turuncu **Eşleştir** düğmesi bulunur. İlk başarılı şifreli bağlantıdan sonra telefon seçilen bağlantı türünü ve mevcut anahtarını korur. PC HTML dosyası, tarayıcı destekliyorsa IP ve dışarı aktarılamayan HMAC CryptoKey nesnesini IndexedDB'ye kaydeder; sonraki kullanımda anahtar yeniden yazılmaz. Eşleşme butonu yalnızca ilk kurulum veya isteğe bağlı değişiklik içindir. Eski eşleşmeyi iptal etmek için ses kapalıyken Eşleştir > Eşleşmeyi değiştir; PC tarafında da Eşleşmeyi değiştir seçeneği kullanılır.
+
+Ses açıkken bağlantı kesilirse telefon ve açık PC tarayıcı oturumu yeniden bağlanmayı dener. PAN arayüzü değişirse telefon dinleme soketini yeniden açar. IP değişmişse PC'de yeni IP girilmesi gerekebilir, kayıtlı anahtar kullanılabilir. Tarayıcı yeniden başlatılırsa ses paylaşımı izni tekrar gerekir; yerel dosya için kalıcı tarayıcı depolaması engelliyse eşleşme yalnızca açık oturumda hatırlanır.
