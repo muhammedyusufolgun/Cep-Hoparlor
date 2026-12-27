@@ -43,3 +43,9 @@ Bu sürümün derleme çıktıları APK, HTML ve SHA256SUMS.txt dosyalarıdır. 
 - Uygulama tanınabilir Bluetooth PAN ağ arayüzünün özel IPv4 adresini gösterir. Ses aktarımı anahtarını açın. PC'deki HTML'ye bu IP ve anahtarı girin, PC sesini telefondan çal seçeneğini seçip paylaşılacak ekran veya sekmede ses paylaşımını işaretleyin.
 - Aç/Kapat yalnızca Cep Hoparlör ses aktarımını başlatır / durdurur. Android'in Bluetooth ve internet paylaşım ayarları sistem ayarlarından yönetilir. PAN modu yalnızca tanınan PAN arayüzüne bağlanır, Wi-Fi'ye sessizce geçmez. Cihaz PAN desteklemiyorsa ya da arayüz uygulamaya görünmüyorsa bu mod kullanılamaz.
 - Bluetooth eşleştirmesi tek başına PC'de standart A2DP hoparlör oluşturmaz. Bluetooth PAN, IP üzerinden tarayıcı sesini taşır; PC uygulaması kurulmaz. Ham 48 kHz stereo ses yaklaşık 1.536 Mbit/s gerektirir; Bluetooth PAN'ın gerçek bant genişliği yetersizse kesinti olabilir. HD için Wi-Fi tercih edilir. Fiziksel PAN testi yapılmamıştır.
+
+## 1.3 — Sade, yalnızca alıcı ana ekran
+
+Android uygulaması artık yalnızca ses alır; mikrofon ve ekran/sistem sesi yakalama izinleri kaldırılmıştır. Ana ekranda hoparlör alanı, imza, oval köşeli **Ses aktarımı Kapalı/Açık** ve **Eşleştir** butonları bulunur. Ses sinyali alındığında çemberin içi açık mavi; sessizlikte açık gri olur. Açık aktarım düğmesi de açık mavidir.
+
+Bağlantı türü, IP ve seçilebilir eşleştirme anahtarı yalnızca Eşleştir penceresinde gösterilir. PC tarafında resmi HTML dosyası yalnızca bilgisayar sesini telefona gönderir; uygulama kurulumu gerekmez. Önceki sürüm anahtarı yükseltmede bir kez güvenlik için yenilenir; bilgisayarda yeni anahtarı girin. Önceki Android gönderici özelliği bu sürümde yoktur. Fiziksel cihaz testleri ayrıca yapılmalıdır.
