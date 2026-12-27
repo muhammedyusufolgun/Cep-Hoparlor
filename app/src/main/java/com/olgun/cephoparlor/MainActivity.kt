@@ -11,8 +11,6 @@ import android.graphics.drawable.RippleDrawable
 import android.os.*
 import android.view.*
 import android.widget.*
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("pairing", MODE_PRIVATE) }
@@ -26,8 +24,8 @@ class MainActivity : Activity() {
     private var pairMode: Spinner? = null
     private var lastPairRefresh = 0L
     private val handler = Handler(Looper.getMainLooper())
-    private val modes = listOf("Wi-Fi • uyumlu cihaz", "Bluetooth • uyumlu cihaz", "Wi-Fi • bilgisayar", "Bluetooth PAN • bilgisayar")
-    private fun mode() = prefs.getInt("transport", 2).coerceIn(0,3)
+    private val modes = listOf("Bluetooth", "Wi-Fi")
+    private fun mode() = if (prefs.getInt("transport", 2) == 1 || prefs.getInt("transport", 2) == 3) 0 else 1
     private val tick = object : Runnable {
         override fun run() {
             updateUi()
@@ -52,18 +50,13 @@ class MainActivity : Activity() {
     }
     private fun pairingKey(): String {
         // Old keys may have been copied outside the application; rotate once on 1.3 upgrade.
-        if (prefs.getInt("keyEpoch", 0) != 4) {
+        if (prefs.getInt("keyEpoch", 0) != 5) {
             val key = Wire.newKey()
-            prefs.edit().putString("localKey", key).putInt("keyEpoch", 4).remove("remoteKey").remove("direction").apply()
+            prefs.edit().putString("localKey", key).putInt("keyEpoch", 5).remove("remoteKey").remove("direction").remove("pairedMode").apply()
             return key
         }
         return prefs.getString("localKey", null) ?: Wire.newKey().also { prefs.edit().putString("localKey", it).apply() }
     }
-    private fun addresses(): String = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>().filter { !it.isLoopbackAddress && it.isSiteLocalAddress }
-            .mapNotNull { it.hostAddress }.distinct().joinToString(" / ").ifBlank { "Yerel IP bulunamadı" }
-    }.getOrDefault("Yerel IP bulunamadı")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         pairingKey()
@@ -98,11 +91,11 @@ class MainActivity : Activity() {
         pair = btn("Eşleştir") { showPairing() }
         start.isSingleLine = true; pair.isSingleLine = true
         start.textSize = 16f; pair.textSize = 16f
-        pair.background = shape(Color.rgb(255,167,38))
+        pair.background = shape(Color.rgb(255,207,148))
         pair.setTextColor(Color.rgb(50,32,12))
         row.addView(start,LinearLayout.LayoutParams(0,dp(52),1f))
         row.addView(Space(this),LinearLayout.LayoutParams(dp(13),1))
-        row.addView(pair,LinearLayout.LayoutParams(0,dp(52),1f))
+        row.addView(pair,LinearLayout.LayoutParams(dp(108),dp(52)))
         root.addView(row,LinearLayout.LayoutParams(-1,-2))
         space(12)
         status = label("",12f,Color.rgb(100,116,139))
@@ -121,19 +114,36 @@ class MainActivity : Activity() {
         }
         status.text = if (running) AudioService.status else if (AudioService.status == "Hazır" || AudioService.status == "Durduruldu") "" else AudioService.status
         start.isEnabled = !launchPending
-        pair.isEnabled = !launchPending
+        pair.isEnabled = !launchPending && !AudioService.connected
+        pair.alpha = if (AudioService.connected) .55f else 1f
         pairMode?.isEnabled = !running
     }
     private fun updatePairInfo() {
-        val selected = pairMode?.selectedItemPosition ?: mode()
-        val text = when (selected) {
-            3 -> PanAddress.find()?.hostAddress?.let { "Telefon IP: $it  •  Bağlantı noktası: ${BrowserLink.PORT}" }
-                ?: "Bluetooth PAN IP henüz yok. Bluetooth üzerinden internet paylaşımını açıp PC'yi PAN ağına bağlayın."
-            2 -> "Telefon IP: ${addresses()}  •  Bağlantı noktası: ${BrowserLink.PORT}"
-            1 -> "Gönderici cihazla sistem Bluetooth ayarlarından eşleştirin."
-            else -> "Telefon IP: ${addresses()}  •  Bağlantı noktası: ${Wire.PORT}"
+        val bluetooth = (pairMode?.selectedItemPosition ?: mode()) == 0
+        val available = PanAddress.find(this, bluetooth) != null
+        pairInfo?.text = when {
+            bluetooth && !available -> "Bluetooth eşleşmesinden sonra telefonda Bluetooth paylaşımını açın. Windows’ta telefonun PAN ağına katılın."
+            bluetooth -> "Bluetooth ağı hazır. PC tarayıcısında ses bağlantısını başlatın."
+            available -> "Wi-Fi hazır. PC ile aynı Wi-Fi ağına bağlanın."
+            else -> "Telefonu Wi-Fi ağına bağlayın."
         }
-        pairInfo?.text = text
+    }
+    private fun sharePairing(bluetooth: Boolean, share: Boolean) {
+        val ip = PanAddress.find(this,bluetooth)?.hostAddress
+        if (ip == null) {
+            Toast.makeText(this,"Seçilen ağ henüz hazır değil.",Toast.LENGTH_LONG).show()
+            return
+        }
+        val value = "CH1|$ip|${pairingKey()}"
+        if (share) {
+            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,value)
+            startActivity(Intent.createChooser(intent,"Yalnızca kendi bilgisayarınızla paylaşın"))
+        } else {
+            val clip = ClipData.newPlainText("Cep Hoparlör bağlantısı",value)
+            if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip)
+            Toast.makeText(this,"PC bağlantı alanına yapıştırın. Yalnızca güvenilen PC ile paylaşın.",Toast.LENGTH_LONG).show()
+        }
     }
     private fun showPairing() {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(8),dp(20),dp(4)) }
@@ -141,38 +151,23 @@ class MainActivity : Activity() {
         val chooser = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,modes) }
         chooser.setSelection(mode()); chooser.isEnabled = !AudioService.running
         content.addView(chooser,LinearLayout.LayoutParams(-1,dp(48)))
-        val info = label("",14f).apply { setTextIsSelectable(true); setPadding(0,dp(10),0,dp(10)) }
+        val info = label("",14f).apply { setPadding(0,dp(10),0,dp(10)) }
         content.addView(info,LinearLayout.LayoutParams(-1,-2))
         val btSettings = btn("Bluetooth ayarları") { openSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS) }
         val tetherSettings = btn("Bluetooth paylaşım ayarları") { openSettings("android.settings.TETHER_SETTINGS") }
         content.addView(btSettings,LinearLayout.LayoutParams(-1,dp(46)))
         content.addView(tetherSettings,LinearLayout.LayoutParams(-1,dp(46)))
-        val keyLabel = label("Eşleştirme anahtarı",13f); keyLabel.setPadding(0,dp(14),0,dp(4)); content.addView(keyLabel)
-        val key = label(pairingKey(),13f).apply { setTextIsSelectable(true); typeface = Typeface.MONOSPACE; setPadding(dp(6),dp(10),dp(6),dp(10)); background = rounded(Color.rgb(241,245,249),8) }
-        content.addView(key,LinearLayout.LayoutParams(-1,-2))
-        val replace = btn("Eşleşmeyi değiştir") {
-            if (AudioService.running) {
-                Toast.makeText(this,"Eşleşmeyi değiştirmek için önce sesi kapatın.",Toast.LENGTH_LONG).show()
-            } else {
-                AlertDialog.Builder(this).setTitle("Eşleşmeyi değiştir")
-                    .setMessage("Eski anahtar geçersiz olacak. Yeni cihazda yeni anahtarı kullanın.")
-                    .setPositiveButton("Değiştir") { _,_ ->
-                        val newKey = Wire.newKey()
-                        prefs.edit().putString("localKey",newKey).remove("pairedMode").apply()
-                        key.text = newKey
-                    }.setNegativeButton("Vazgeç",null).show()
-            }
-        }
-        content.addView(replace,LinearLayout.LayoutParams(-1,dp(46)))
-        val hint = label("",12f,Color.rgb(100,116,139)).apply { setPadding(0,dp(12),0,0) }
+        val copy = btn("PC bağlantısını kopyala") { sharePairing(chooser.selectedItemPosition == 0,false) }
+        val share = btn("PC bağlantısını paylaş") { sharePairing(chooser.selectedItemPosition == 0,true) }
+        content.addView(copy,LinearLayout.LayoutParams(-1,dp(46)))
+        content.addView(share,LinearLayout.LayoutParams(-1,dp(46)))
+        val hint = label("PC’de Cep-Hoparlor-PC.html dosyasını açın ve bağlantı bilgisini yapıştırın. Ses paylaşımına izin verin.",12f,Color.rgb(100,116,139)).apply { setPadding(0,dp(12),0,0) }
         content.addView(hint,LinearLayout.LayoutParams(-1,-2))
         pairMode = chooser; pairInfo = info
         fun refreshDialog() {
-            val selected = chooser.selectedItemPosition
-            btSettings.visibility = if (selected == 1 || selected == 3) View.VISIBLE else View.GONE
-            tetherSettings.visibility = if (selected == 3) View.VISIBLE else View.GONE
-            val saved = if (prefs.getInt("pairedMode",-1) == selected) "Kayıtlı eşleşme • yeniden tanımlamak gerekmez. " else ""
-            hint.text = saved + if (selected >= 2) "Bilgisayarda Cep-Hoparlor-PC.html dosyasını açın, telefon IP'sini ve anahtarını ilk kez girin. Ses paylaşımına izin verin." else "Uyumlu gönderici cihazda bu anahtarı girin."
+            val bluetooth = chooser.selectedItemPosition == 0
+            btSettings.visibility = if (bluetooth) View.VISIBLE else View.GONE
+            tetherSettings.visibility = btSettings.visibility
             updatePairInfo()
         }
         chooser.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -183,7 +178,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(content) }
         val dialog = AlertDialog.Builder(this).setTitle("Eşleştir").setView(scroll)
             .setPositiveButton(if (AudioService.running) "Kapat" else "Tamam") { _,_ ->
-                if (!AudioService.running) prefs.edit().putInt("transport",chooser.selectedItemPosition).apply()
+                if (!AudioService.running) prefs.edit().putInt("transport",if (chooser.selectedItemPosition == 0) 3 else 2).apply()
             }.setNegativeButton("Vazgeç",null).create()
         dialog.setOnDismissListener { pairInfo = null; pairMode = null }
         dialog.show()
@@ -194,23 +189,19 @@ class MainActivity : Activity() {
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     private fun requestStart() {
         if (AudioService.running || launchPending) return
-        val mode = mode()
-        val bt = mode == 1; val pan = mode == 3; val browser = mode >= 2
-        if (bt && Build.VERSION.SDK_INT >= 31 && !has(Manifest.permission.BLUETOOTH_CONNECT)) {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT),9); return
-        }
+        val pan = mode() == 0
         if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS) && !prefs.getBoolean("notificationAsked",false)) {
             prefs.edit().putBoolean("notificationAsked",true).apply()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),11); return
         }
-        val intent = Intent(this,AudioService::class.java).putExtra("bt",bt).putExtra("browser",browser).putExtra("pan",pan).putExtra("secret",pairingKey())
+        val intent = Intent(this,AudioService::class.java).putExtra("pan",pan).putExtra("secret",pairingKey())
         launchPending = true; updateUi()
         try { startForegroundService(intent) } catch (e: Exception) { Toast.makeText(this,e.message ?: "Başlatılamadı",Toast.LENGTH_LONG).show() }
         handler.postDelayed({ launchPending = false; updateUi() },700)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,results)
-        if (requestCode == 11 || requestCode == 9 && results.firstOrNull() == PackageManager.PERMISSION_GRANTED) requestStart()
+        if (requestCode == 11) requestStart()
     }
     override fun onResume() { super.onResume(); handler.removeCallbacks(tick); handler.post(tick) }
     override fun onPause() { handler.removeCallbacks(tick); super.onPause() }

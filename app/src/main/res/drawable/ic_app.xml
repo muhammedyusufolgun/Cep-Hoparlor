@@ -1,8 +1,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-<path android:fillColor="#2196F3" android:pathData="M18,0H90Q108,0 108,18V90Q108,108 90,108H18Q0,108 0,90V18Q0,0 18,0Z"/>
-<path android:fillColor="#FFFFFF" android:pathData="M54,25A24,24 0,1 0,54 73A24,24 0,1 0,54 25"/>
-<path android:fillColor="#222222" android:pathData="M47,38Q47,31 54,31Q61,31 61,38V49Q61,56 54,56Q47,56 47,49Z"/>
-<path android:fillColor="#00000000" android:strokeColor="#222222" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M42,47V50Q42,61 54,61Q66,61 66,50V47M54,61V67M47,67H61"/>
-<!-- Cep / Hoparlor: compact custom vector lettering -->
-<path android:fillColor="#00000000" android:strokeColor="#111111" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,9H36V19H45M48,14H55V10H48V19H55M59,22V10H66V16H59M12,84V99M20,84V99M12,91H20M24,90Q24,86 29,86Q34,86 34,92Q34,98 29,98Q24,98 24,90M38,103V86H45V96H38M49,89Q53,84 57,89V98H49V93H57M61,98V86H67M71,84V98H75M79,90Q79,86 84,86Q89,86 89,92Q89,98 84,98Q79,98 79,90M93,98V86H100"/>
+<path android:fillColor="#A9E0FF" android:pathData="M18,0H90Q108,0 108,18V90Q108,108 90,108H18Q0,108 0,90V18Q0,0 18,0Z"/>
+<path android:fillColor="#FFFFFF" android:pathData="M54,24A29,29 0,1 0,54 82A29,29 0,1 0,54 24"/>
+<path android:fillColor="#303840" android:pathData="M36,44H45L55,35V63L45,54H36Z"/>
+<path android:fillColor="#00000000" android:strokeColor="#303840" android:strokeWidth="2.8" android:strokeLineCap="round" android:pathData="M61,42Q68,49 61,56M66,36Q80,49 66,62"/>
+<path android:fillColor="#00000000" android:strokeColor="#303840" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M47,68V74M52,68V74M47,71H52M55,68H58Q62,71 58,74H55Z"/>
+<path android:fillColor="#00000000" android:strokeColor="#111111" android:strokeWidth="2.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,9H36V19H45M48,14H55V10H48V19H55M59,22V10H66V16H59M12,86V99M20,86V99M12,92H20M24,90Q24,86 29,86Q34,86 34,92Q34,98 29,98Q24,98 24,90M38,103V86H45V96H38M49,89Q53,84 57,89V98H49V93H57M61,98V86H67M71,84V98H75M79,90Q79,86 84,86Q89,86 89,92Q89,98 84,98Q79,98 79,90M93,98V86H100"/>
 </vector>

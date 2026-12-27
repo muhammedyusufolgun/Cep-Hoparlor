@@ -1,7 +1,6 @@
 package com.olgun.cephoparlor
 
 import android.app.*
-import android.bluetooth.*
 import android.content.*
 import android.content.pm.ServiceInfo
 import android.media.*
@@ -13,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AudioService : Service() {
     companion object {
         @Volatile var running = false
+        @Volatile var connected = false
         @Volatile var status = "Hazır"
         @Volatile var lastAudio = 0L
         const val STOP = "com.olgun.cephoparlor.STOP"
@@ -38,9 +38,7 @@ class AudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         if (intent == null || intent.action == STOP) { stopSelf(); return START_NOT_STICKY }
         if (!alive.compareAndSet(false, true)) return START_NOT_STICKY
-        running = true; status = "Bağlantı hazırlanıyor"; lastAudio = 0
-        val bt = intent.getBooleanExtra("bt", false)
-        val browser = intent.getBooleanExtra("browser", false)
+        running = true; connected = false; status = "Bağlantı hazırlanıyor"; lastAudio = 0
         val pan = intent.getBooleanExtra("pan", false)
         val secret = intent.getStringExtra("secret").orEmpty()
         try {
@@ -55,54 +53,38 @@ class AudioService : Service() {
             startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CepHoparlor:audio").also { it.acquire() }
             val key = Wire.key(secret)
-            worker = Thread({ loop(bt, browser, pan, key) }, "cep-audio").also { it.start() }
+            worker = Thread({ loop(pan, key) }, "cep-audio").also { it.start() }
         } catch (e: Exception) {
             status = e.message ?: "Başlatılamadı"; stopSelf()
         }
         return START_NOT_STICKY
     }
     private data class Link(val input: InputStream, val output: OutputStream, val close: Closeable)
-    @Suppress("MissingPermission")
-    private fun connect(bt: Boolean, browser: Boolean, pan: Boolean): Link {
-        if (browser) {
-            val server = ServerSocket()
-            server.reuseAddress = true; attach(server, true)
-            val address = if (pan) PanAddress.find() ?: throw IOException("Bluetooth PAN IP yok") else null
-            server.bind(InetSocketAddress(address, BrowserLink.PORT))
-            // PAN may disappear while the listener is idle; periodically rebind if its IP changes.
-            server.soTimeout = 1500
-            var accepted: Socket? = null
-            while (alive.get() && accepted == null) {
-                try { accepted = server.accept() } catch (_: SocketTimeoutException) {
-                    if (pan && PanAddress.find() != address) throw IOException("Bluetooth PAN bağlantısı değişti")
-                }
-            }
-            val socket = accepted ?: throw IOException("Durduruldu")
-            attach(socket); server.close()
-            socket.tcpNoDelay = true; socket.soTimeout = 7000
-            val link = BrowserLink(socket)
-            return Link(link.input, link.output, socket)
-        }
-        if (bt) {
-            val adapter = getSystemService(BluetoothManager::class.java).adapter ?: error("Bluetooth desteklenmiyor")
-            check(adapter.isEnabled) { "Bluetooth kapalı" }
-            val server = adapter.listenUsingRfcommWithServiceRecord("Cep Hoparlör", Wire.UUID)
-            attach(server, true)
-            val socket = server.accept(); attach(socket); server.close()
-            return Link(socket.inputStream, socket.outputStream, socket)
-        }
+    private fun connect(pan: Boolean): Link {
         val server = ServerSocket()
-        server.reuseAddress = true; attach(server, true); server.bind(InetSocketAddress(Wire.PORT))
-        val socket = server.accept(); attach(socket); server.close()
-        socket.tcpNoDelay = true
-        socket.soTimeout = 7000
-        return Link(socket.getInputStream(), socket.getOutputStream(), socket)
+        server.reuseAddress = true; attach(server, true)
+        val address = PanAddress.find(this,pan) ?: throw IOException(if (pan) "Bluetooth PAN ağına katılın" else "Wi-Fi ağına bağlanın")
+        server.bind(InetSocketAddress(address, BrowserLink.PORT))
+        status = if (pan) "Bluetooth ağı hazır • PC tarayıcısına bağlanın" else "Wi-Fi hazır • PC tarayıcısına bağlanın"
+        server.soTimeout = 1500
+        var accepted: Socket? = null
+        while (alive.get() && accepted == null) {
+            try { accepted = server.accept() } catch (_: SocketTimeoutException) {
+                if (PanAddress.find(this,pan) != address) throw IOException("Ağ değişti, yeniden bağlanılıyor")
+            }
+        }
+        val socket = accepted ?: throw IOException("Durduruldu")
+        attach(socket); server.close()
+        socket.tcpNoDelay = true; socket.soTimeout = 7000
+        status = "PC bağlantısı doğrulanıyor"
+        val link = BrowserLink(socket)
+        return Link(link.input, link.output, socket)
     }
-    private fun loop(bt: Boolean, browser: Boolean, pan: Boolean, key: ByteArray) {
+    private fun loop(pan: Boolean, key: ByteArray) {
         while (alive.get()) {
             try {
-                status = if (browser) "PC tarayıcısı bekleniyor…" else "Eşleşen cihaz bekleniyor…"
-                val link = connect(bt, browser, pan)
+                status = if (pan) "Bluetooth ağı aranıyor…" else "Wi-Fi ağı aranıyor…"
+                val link = connect(pan)
                 link.close.use {
                     val input = DataInputStream(BufferedInputStream(link.input))
                     val out = BufferedOutputStream(link.output)
@@ -110,13 +92,14 @@ class AudioService : Service() {
                     main.postDelayed(timeout, 8000)
                     val session = try { Wire.handshake(input, out, key, false) } finally { main.removeCallbacks(timeout) }
                     getSharedPreferences("pairing", MODE_PRIVATE).edit()
-                        .putInt("pairedMode", if (pan) 3 else if (browser) 2 else if (bt) 1 else 0).apply()
+                        .putInt("pairedMode", if (pan) 3 else 2).apply()
+                    connected = true
                     status = "Bağlandı • Ses alınıyor"
                     receive(session, input)
                 }
             } catch (e: Exception) {
                 if (alive.get()) status = "Yeniden bağlanılıyor • " + (e.message ?: "Bağlantı kesildi").take(100)
-            } finally { closeLinks(); lastAudio = 0 }
+            } finally { connected = false; closeLinks(); lastAudio = 0 }
             if (alive.get()) try { Thread.sleep(1500) } catch (_: InterruptedException) { break }
         }
     }
@@ -151,8 +134,8 @@ class AudioService : Service() {
     override fun onDestroy() {
         alive.set(false); closeLinks(); worker?.interrupt()
         wake?.let { if (it.isHeld) it.release() }; wake = null
-        lastAudio = 0; running = false
-        if (status.startsWith("Bağlandı") || status.contains("bekleniyor") || status.startsWith("Yeniden") || status.startsWith("Bağlanılıyor")) status = "Durduruldu"
+        lastAudio = 0; connected = false; running = false
+        status = "Durduruldu"
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }

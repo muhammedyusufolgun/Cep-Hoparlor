@@ -5,11 +5,10 @@
 </style></head>
 <body><main><h1>Cep Hoparlör</h1><div class="speaker" id="speaker" aria-label="Ses göstergesi"><svg width="94" height="94" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M8 35h20L52 15v70L28 65H8z"/><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M62 34q22 16 0 32M73 22q35 28 0 56"/></svg></div><div class="signature">Muhammed Yusuf OLGUN</div>
 
-<label for="ip">Telefonun yerel IP adresi</label><input id="ip" placeholder="192.168.1.25" inputmode="decimal" autocomplete="off">
-<label for="key">Telefondaki eşleştirme anahtarı</label><input id="key" type="password" placeholder="43 karakterli anahtar" autocomplete="off" spellcheck="false">
+<label for="pairCode">PC bağlantısı</label><input id="pairCode" type="password" placeholder="Telefondan alınan bağlantıyı yapıştırın" autocomplete="off" spellcheck="false">
 <div id="savedPair" role="status" style="font-size:13px;color:#475569;margin-top:8px"></div><button id="start">Bağlan ve başlat</button><button id="stop" class="hide">Durdur</button><button id="forget" style="background:#f59e0b;color:#34210c" class="hide">Eşleşmeyi değiştir</button>
 <div id="status" role="status" aria-live="polite">Telefonunuzda Eşleştir ile bağlantıyı seçin, ses aktarımını açın.</div>
-<ol><li>İki cihazı aynı Wi-Fi ağına veya Bluetooth PAN ağına bağlayın. Telefonda <b>Eşleştir</b> penceresinde Wi-Fi veya Bluetooth PAN bilgisayar bağlantısını seçin ve ses aktarımını açın. Bluetooth için Windows PAN bağlantısı gerekir.</li><li>İlk eşleştirmede telefon IP'sini ve anahtarını girin. Sonraki kullanımda kayıtlı anahtar kullanılır. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
+<ol><li>İki cihazı aynı Wi-Fi ağına veya Bluetooth PAN ağına bağlayın. Telefonda <b>Eşleştir</b> penceresinde Wi-Fi veya Bluetooth bağlantısını seçin ve ses aktarımını açın. Bluetooth için Windows PAN bağlantısı gerekir.</li><li>İlk eşleştirmede telefondan PC bağlantısını kopyalayın veya güvenli biçimde paylaşın ve buraya yapıştırın. Sonraki kullanımda kayıtlı bağlantı kullanılır. Chrome/Edge yerel ağ izni isterse yalnızca kendi telefonunuz için izin verin.</li><li>PC sesini gönderirken ekran/sekme seçin ve <b>sistem sesini paylaş</b> veya <b>sekme sesini paylaş</b> seçeneğini işaretleyin. Görüntü aktarılmaz; yalnızca ses gönderilir.</li></ol>
 <p>48 kHz stereo PCM · AES-256-GCM · İnternete ses gönderilmez. Tarayıcı veya işyeri ilkeleri sistem sesi paylaşımını engelleyebilir. Bu resmi HTML dosyasını bilgisayara kaydedip Chrome ya da Edge ile açın; yazılım kurulumu gerekmez.</p>
 </main><script>
 'use strict';
@@ -40,7 +39,7 @@ async function storePair(operation,value){
 }
 function showRemembered(){
  $('forget').classList.toggle('hide',!remembered);
- $('key').placeholder=remembered?'Kayıtlı anahtar kullanılacak':'43 karakterli anahtar';
+ $('pairCode').placeholder=remembered?'Kayıtlı bağlantı kullanılacak':'Telefondan alınan bağlantıyı yapıştırın';
  $('savedPair').textContent=remembered?(storageEnabled?'Kayıtlı eşleşme hazır. Anahtarı yeniden girmeniz gerekmez.':'Bu oturumdaki eşleşme hazır. Tarayıcı kalıcı kayda izin vermedi.'):'';
 }
 async function restorePair(){
@@ -48,22 +47,22 @@ async function restorePair(){
  try{
   const value=await storePair('get');
   if(value&&validIp(value.ip)&&value.key&&value.key.type==='secret'&&value.key.extractable===false&&value.key.algorithm?.name==='HMAC'){
-   remembered=value;if(!$('ip').value)$('ip').value=value.ip;
+   remembered=value;
   }
  }catch(e){storageEnabled=false}
  finally{showRemembered();$('start').disabled=false}
 }
 async function rememberPair(x){
  if(current!==x||!x.hmac)return;
- remembered={ip:x.ip,key:x.hmac};$('key').value='';showRemembered();
+ remembered={ip:x.ip,key:x.hmac};$('pairCode').value='';showRemembered();
  try{await storePair('put',remembered);storageEnabled=true}catch(e){storageEnabled=false}
  showRemembered();
 }
 $('forget').onclick=async()=>{
- if(current||!remembered||!confirm('Kayıtlı eşleşme silinsin mi? Yeni cihazın IP ve anahtarını girebilirsiniz.'))return;
+ if(current||!remembered||!confirm('Kayıtlı eşleşme silinsin mi? Yeni PC bağlantısını yapıştırabilirsiniz.'))return;
  $('start').disabled=true;$('forget').disabled=true;
- try{await storePair('delete');remembered=null;$('ip').value='';$('key').value='';showRemembered();status('Yeni eşleştirme bilgilerini girin.')}
- catch(e){if(!storageEnabled){remembered=null;$('ip').value='';$('key').value='';showRemembered()}else status('Kayıt silinemedi. Yeniden deneyin.')}
+ try{await storePair('delete');remembered=null;$('pairCode').value='';showRemembered();status('Yeni eşleştirme bilgilerini girin.')}
+ catch(e){if(!storageEnabled){remembered=null;$('pairCode').value='';showRemembered()}else status('Kayıt silinemedi. Yeniden deneyin.')}
  finally{$('start').disabled=false;$('forget').disabled=false}
 };
 setInterval(()=>$('speaker').classList.toggle('active',performance.now()-activity<240 && activity>0),80);
@@ -75,7 +74,7 @@ function nonce(n){const b=new Uint8Array(12);new DataView(b.buffer).setBigUint64
 function keyBytes(t){const b=atob(t.trim().replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-t.trim().length%4)%4));if(b.length!==32)throw Error('Anahtar 32 bayt olmalı.');return Uint8Array.from(b,x=>x.charCodeAt(0))}
 function validIp(ip){const parts=ip.split('.');if(parts.length!==4||parts.some(x=>!/^\d{1,3}$/.test(x)||+x>255||String(+x)!==x))return false;return +parts[0]===10||+parts[0]===192&&+parts[1]===168||+parts[0]===172&&+parts[1]>=16&&+parts[1]<=31}
 function activePCM(data){const v=new DataView(data);for(let i=0;i<data.byteLength;i+=2)if(Math.abs(v.getInt16(i,true))>16){activity=performance.now();return}}
-function controls(on){$('start').classList.toggle('hide',on);$('stop').classList.toggle('hide',!on);for(const id of ['ip','key','forget'])$(id).disabled=on}
+function controls(on){$('start').classList.toggle('hide',on);$('stop').classList.toggle('hide',!on);for(const id of ['pairCode','forget'])$(id).disabled=on}
 function stop(message='Durduruldu'){const x=current;current=null;if(x){x.dead=true;clearTimeout(x.retry);clearTimeout(x.authTimer);if(x.ws)x.ws.close();if(x.stream)for(const t of x.stream.getTracks())t.stop();if(x.worklet)x.worklet.disconnect();if(x.ctx)x.ctx.close().catch(()=>{});}activity=0;controls(false);status(message)}
 $('stop').onclick=()=>stop();
 function fail(x,e){if(current===x)stop(e.message||String(e))}
@@ -115,9 +114,9 @@ function connect(x){
  ws.onmessage=e=>{const data=new Uint8Array(e.data);s.rx=s.rx.then(async()=>{
   if(x.session!==s||current!==x)return;
   if(!s.ready){
-   if(x.sender){if(data.length!==64)throw Error('Eşleştirme yanıtı geçersiz.');salt=data.slice(0,32);if(!equal(data.slice(32),await hmac(x.hmac,'CH1 receiver',c,salt)))throw Error('Eşleştirme anahtarı uyuşmuyor.');ws.send(await hmac(x.hmac,'CH1 sender',c,salt));await ready()}
+   if(x.sender){if(data.length!==64)throw Error('Eşleştirme yanıtı geçersiz.');salt=data.slice(0,32);if(!equal(data.slice(32),await hmac(x.hmac,'CH1 receiver',c,salt)))throw Error('Kayıtlı eşleşme geçersiz. Telefondan yeni PC bağlantısını alıp yapıştırın.');ws.send(await hmac(x.hmac,'CH1 sender',c,salt));await ready()}
    else if(s.step===0){if(data.length!==32)throw Error('Eşleştirme isteği geçersiz.');c=data;salt=randomness();ws.send(concat(salt,await hmac(x.hmac,'CH1 receiver',c,salt)));s.step=1}
-   else{if(!equal(data,await hmac(x.hmac,'CH1 sender',c,salt)))throw Error('Eşleştirme anahtarı uyuşmuyor.');await ready()}
+   else{if(!equal(data,await hmac(x.hmac,'CH1 sender',c,salt)))throw Error('Kayıtlı eşleşme geçersiz. Telefondan yeni PC bağlantısını alıp yapıştırın.');await ready()}
   }else{if(x.sender||data.length!==FRAME+16)throw Error('Geçersiz ses çerçevesi.');const pcm=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce(s.counter++),tagLength:128},s.aes,data);play(x,s,pcm)}
  }).catch(e=>fail(x,e))};
  ws.onerror=()=>{status('Bağlantı kurulamadı. Telefon modu, IP, yerel ağ ve tarayıcı izinlerini kontrol edin.')};
@@ -126,8 +125,12 @@ function connect(x){
 $('start').onclick=async()=>{
  if(current)return;
  if(!window.isSecureContext||!crypto.subtle){status('Güvenli tarayıcı bağlamı yok. Dosyayı bilgisayara kaydedip güncel Chrome veya Edge ile açın.');return}
- const ip=$('ip').value.trim();if(!validIp(ip)){status('Telefonun gösterdiği özel IPv4 adresini girin (10.x, 172.16–31.x, 192.168.x).');return}
- let key=null;try{if($('key').value.trim())key=keyBytes($('key').value);else if(!remembered)throw Error('İlk eşleştirme için telefonun anahtarını girin.')}catch(e){status(e.message);return}
+ let ip,key=null;
+ try{const code=$('pairCode').value.trim();
+  if(code){const parts=code.split('|');if(parts.length!==3||parts[0]!=='CH1'||!validIp(parts[1]))throw Error('Geçersiz bağlantı bilgisi. Telefondan yeniden kopyalayın.');ip=parts[1];key=keyBytes(parts[2]);}
+  else if(remembered){ip=remembered.ip;}
+  else throw Error('İlk eşleştirme için telefondan alınan bağlantıyı yapıştırın.');
+ }catch(e){status(e.message);return}
  const x={ip,sender:true,dead:false,hmac:key?null:remembered.key};current=x;controls(true);
  try{
   x.ctx=new AudioContext({sampleRate:48000,latencyHint:'interactive'});
