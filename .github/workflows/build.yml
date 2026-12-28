@@ -1,4 +1,4 @@
-name: Cep Hoparlör • APK ve Kurulumsuz PC
+name: Cep Hoparlör • Bluetooth durum kontrolü APK
 on:
   push:
     branches: [main]
@@ -26,8 +26,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Cep-Hoparlor.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Cep-Hoparlor.apk
-          cp browser/Cep-Hoparlor-PC.html dist/Cep-Hoparlor-PC.html
-          (cd dist && sha256sum Cep-Hoparlor.apk Cep-Hoparlor-PC.html > SHA256SUMS.txt)
+          (cd dist && sha256sum Cep-Hoparlor.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: Cep-Hoparlor-APK
@@ -47,4 +46,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Cep Hoparlör 1.6 • Build ${{ github.run_number }}" --notes "APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır. Kurulumsuz PC HTML dosyası dahildir. Güncel Chrome/Edge ve ses paylaşımı izni gerekir."
+          gh release create "build-${{ github.run_id }}" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "Cep Hoparlör 1.7 • Bluetooth kontrol • Build ${{ github.run_number }}" --notes "Bluetooth eşleşme kontrolü ve arayüz sürümüdür. Doğrudan PC ses aktarımı desteklenmez; PAN ve PC HTML kaldırıldı. APK debug imzalıdır. Fiziksel cihaz testleri yapılmamıştır."
